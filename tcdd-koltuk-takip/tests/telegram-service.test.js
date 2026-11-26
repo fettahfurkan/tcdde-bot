@@ -81,3 +81,15 @@ test("hedef eksikken veya bildirim kapalıyken gönderilmeme nedeni kaydedilir",
   reset(false);await queueSeatAlert(alert());assert.match(data.telegram.lastError,/bildirimi kapalı/);
   await setTelegramEnabled(true);assert.equal(data.telegram.lastError,"");
 });
+test("yeni bot anahtarı girilince önceki botun sohbet ID'si taşınmaz, yeni botun sohbetleri aranır",async()=>{
+  reset();
+  const newToken="987654321:NEW_BOT_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456";
+  fetcher=async url=>url.endsWith("/getMe")?reply({username:"yeni_bot"}):reply([
+    {my_chat_member:{chat:{id:55555,type:"private",first_name:"Arkadas"},from:{id:55555,is_bot:false}}}
+  ]);
+  const res=await connectTelegram({botToken:newToken,chatId:"12345"});
+  assert.equal(res.botUsername,"yeni_bot");
+  assert.equal(res.chatId,"");
+  assert.equal(res.chats.length,1);
+  assert.equal(res.chats[0].id,"55555");
+});

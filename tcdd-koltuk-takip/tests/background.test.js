@@ -7,7 +7,7 @@ function fixture(normal=0,wheelchair=2,documentKey="first") {
     segments:[{departureTime:"15.11.99 09:00"}],availableFareInfo:[{cabinClasses:[{cabinClass:{id:1,code:"Y1"},availabilityCount:normal},{cabinClass:{id:2,code:"DSB"},availabilityCount:wheelchair}]}]}]}]};
 }
 const event=()=>({addListener(){}});
-let state, preferences, snapshot, reloads=0, cycleOk=false, notices=[], timers=[], alarms=new Map(), tabUrl="https://ebilet.tcddtasimacilik.gov.tr/sefer-listesi";
+let state, preferences, snapshot, reloads=0, cycleOk=false, autoSelectCalls=[], autoSelectResult={ok:true,seat:"4A",wagon:"2. Vagon",gender:"MALE",train:"YHT 123",time:"09:00"}, notices=[], timers=[], alarms=new Map(), tabUrl="https://ebilet.tcddtasimacilik.gov.tr/sefer-listesi";
 let clock=Date.parse("2026-11-10T00:00:00+03:00");
 Date.now=()=>clock;
 globalThis.chrome={
@@ -16,14 +16,19 @@ globalThis.chrome={
   }}},
   action:{setBadgeText:async()=>{},setBadgeBackgroundColor:async()=>{}},
   alarms:{create:async(n,a)=>alarms.set(n,a),clear:async n=>alarms.delete(n),get:async n=>alarms.get(n),onAlarm:event()},
-  scripting:{executeScript:async options=>[{result:options.func?.name==="readPage"?structuredClone(snapshot):options.func?.name==="cycleDateRefresh" && cycleOk?{ok:true}:undefined}]},
-  tabs:{get:async()=>({id:7,url:tabUrl}),reload:async()=>{reloads++;},sendMessage:async(id,message)=>timers.push(message),onUpdated:event(),onRemoved:event()},
+  scripting:{executeScript:async options=>{
+    if(options.func?.name==="readPage") return [{result:structuredClone(snapshot)}];
+    if(options.func?.name==="cycleDateRefresh" && cycleOk) return [{result:{ok:true}}];
+    if(options.func?.name==="autoSelectSeat") {autoSelectCalls.push(options.args); return [{result:structuredClone(autoSelectResult)}];}
+    return [{result:undefined}];
+  }},
+  tabs:{get:async()=>({id:7,url:tabUrl}),update:async()=>({id:7}),reload:async()=>{reloads++;},sendMessage:async(id,message)=>timers.push(message),onUpdated:event(),onRemoved:event()},
   notifications:{create:async(id,n)=>notices.push(n),onClicked:event()},
   runtime:{id:"test",getURL:p=>`chrome-extension://test/${p}`,onMessage:event(),onStartup:event(),getContexts:async()=>[{}],sendMessage:async()=>({ok:true})},
 };
 const {start,inspect,stop,alarm,serial,refreshDue,updateConfig,view}=await import("../background.js");
 await serial(async()=>{});
-function reset() {state=undefined;preferences=undefined;snapshot=fixture();reloads=0;cycleOk=false;notices=[];timers=[];alarms=new Map();tabUrl="https://ebilet.tcddtasimacilik.gov.tr/sefer-listesi";clock=Date.parse("2026-11-10T00:00:00+03:00");}
+function reset() {state=undefined;preferences=undefined;snapshot=fixture();reloads=0;cycleOk=false;autoSelectCalls=[];autoSelectResult={ok:true,seat:"4A",wagon:"2. Vagon",gender:"MALE",train:"YHT 123",time:"09:00"};notices=[];timers=[];alarms=new Map();tabUrl="https://ebilet.tcddtasimacilik.gov.tr/sefer-listesi";clock=Date.parse("2026-11-10T00:00:00+03:00");}
 async function due() {clock=state.nextCheck || clock+1;return alarm("tcdd-refresh");}
 test("başlatma gerçek yenileme yapar; eski belge okunmaz; DSB alarm oluşturmaz",async()=>{
   reset();await start(7,{sound:false});assert.equal(reloads,1);
@@ -33,7 +38,7 @@ test("başlatma gerçek yenileme yapar; eski belge okunmaz; DSB alarm oluşturma
   assert.ok(alarms.has("tcdd-refresh"));
   await due();assert.equal(reloads,2);
   snapshot=fixture(1,2,"third");await inspect(7);
-  assert.equal(state.phase,"found");assert.equal(state.enabled,false);assert.equal(notices.length,1);
+  assert.equal(state.phase,"found");assert.equal(state.enabled,false);assert.equal(notices.length,2);
   await due();assert.equal(reloads,2);
 });
 test("doğrulama veya yükleme zaman aşımı tekrar yenilemez",async()=>{
@@ -59,7 +64,7 @@ test("boş liste yer yok olarak kabul edilmez",async()=>{
   await inspect(7);assert.equal(state.phase,"paused");assert.equal(state.lastCheck,undefined);
 });
 test("takibe devam edilirse aynı müsaitlik tekrar tekrar bildirilmez",async()=>{
-  reset();await start(7,{sound:false,stopOnFound:false});snapshot=fixture(2,2,"second");await inspect(7);
+  reset();await start(7,{sound:false,stopOnFound:false,autoSelect:false});snapshot=fixture(2,2,"second");await inspect(7);
   assert.equal(notices.length,1);assert.equal(state.enabled,true);
   await due();snapshot=fixture(2,2,"third");await inspect(7);assert.equal(notices.length,1);
   await due();snapshot=fixture(0,2,"fourth");await inspect(7);
@@ -85,7 +90,7 @@ test("seçilen kalkış saati dışındaki müsait koltuk bildirilmez",async()=>
   snapshot=fixture(9,2,"second");await inspect(7);
   assert.equal(state.enabled,true);assert.deepEqual(state.trips,[]);assert.equal(notices.length,0);
   await due();snapshot=fixture(2,2,"third");snapshot.trips[0].trains[0].segments[0].departureTime="15.11.99 12:30";
-  await inspect(7);assert.equal(state.phase,"found");assert.equal(notices.length,1);
+  await inspect(7);assert.equal(state.phase,"found");assert.equal(notices.length,2);
 });
 
 test("takip ayarları güncellendiğinde eski zamanlayıcı yeni takibi tetiklemez",async()=>{
@@ -149,4 +154,30 @@ test("tarih geçişi destekleniyorsa sekme yenilenmez ve sonuç otomatik okunur"
   assert.equal(state.phase,"found");
   assert.equal(state.trips[0].normal,2);
   assert.equal(reloads,0);
+});
+
+test("koltuk bulunduğunda otomatik seçim varsayılan Erkek cinsiyeti ile tetiklenir",async()=>{
+  reset();
+  await start(7,{sound:false});
+  snapshot=fixture(1,2,"second");
+  await inspect(7);
+  assert.equal(state.phase,"found");
+  assert.equal(state.enabled,false);
+  assert.equal(autoSelectCalls.length,1);
+  assert.equal(autoSelectCalls[0][0].trainId,1);
+  assert.equal(autoSelectCalls[0][1].gender,"MALE");
+  assert.equal(autoSelectCalls[0][1].passengerCount,1);
+  assert.deepEqual(autoSelectCalls[0][1].seatTypes,{ekonomi:true,business:true,loca:true,wheelchair:false});
+  assert.match(state.message,/2\. Vagon · 4A otomatik seçildi \(Erkek\)/);
+  assert.equal(notices.length,2);
+});
+
+test("tekerlekli sandalye seçiliyse DSB koltuğu da yakalanır",async()=>{
+  reset();
+  await start(7,{sound:false,autoSelect:false,seatTypes:{ekonomi:false,business:false,loca:false,wheelchair:true}});
+  snapshot=fixture(0,2,"second");
+  await inspect(7);
+  assert.equal(state.phase,"found");
+  assert.equal(state.trips[0].selected,2);
+  assert.equal(notices.length,1);
 });

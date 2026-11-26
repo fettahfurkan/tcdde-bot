@@ -49,6 +49,9 @@ test("sadece gerekli arama alanları saklanır",()=>{
 });
 test("ayarlar ve doğrulama hataları",()=>{
   assert.equal(settings({interval:1}).interval,1);assert.equal(settings({interval:5}).interval,5);
+  assert.equal(settings().autoSelect,true);assert.equal(settings().gender,"MALE");
+  assert.equal(settings({autoSelect:false,gender:"FEMALE"}).autoSelect,false);
+  assert.equal(settings({gender:"FEMALE"}).gender,"FEMALE");
   for(const interval of [0,-1,0.5,NaN,Infinity])assert.throws(()=>settings({interval}));
   assert.throws(()=>settings({start:"20:00",end:"08:00"}));
   assert.throws(()=>evaluate({status:"challenge",message:"Doğrulama gerekli"},settings(),search,now),/Doğrulama/);
@@ -85,4 +88,26 @@ test("ekranda seçili herhangi bir tek yön güzergâh desteklenir",()=>{
   assert.equal(result.length,1);
   assert.equal(result[0].normal,2);
   assert.throws(()=>sanitizeSearch({searchRoutes:[{departureStationId:132,arrivalStationId:132,departureDate:"14-11-2099 21:00:00"}],passengerTypeCounts:[{id:0,count:1}]}));
+});
+test("çoklu zaman aralıkları seferleri doğru süzer",()=>{
+  const multi=fixture(2,0);
+  const t1=structuredClone(multi.trips[0].trains[0]); t1.id=10; t1.segments[0].departureTime="15.11.99 10:30";
+  const t2=structuredClone(multi.trips[0].trains[0]); t2.id=11; t2.segments[0].departureTime="15.11.99 13:00";
+  const t3=structuredClone(multi.trips[0].trains[0]); t3.id=12; t3.segments[0].departureTime="15.11.99 17:45";
+  multi.trips=[{trains:[t1]},{trains:[t2]},{trains:[t3]}];
+  const cfg=settings({timeRanges:[{start:"10:00",end:"11:00"},{start:"15:00",end:"20:00"}]});
+  const res=evaluate(multi,cfg,search,now);
+  assert.deepEqual(res.map(t=>t.time),["10:30","17:45"]);
+  assert.throws(()=>settings({timeRanges:[{start:"10:00",end:"11:00"},{start:"21:00",end:"19:00"}]}));
+});
+test("koltuk tipi filtreleri (ekonomi, business, loca, tekerlekli) doğru çalışır",()=>{
+  const f=fixture(0,0);
+  f.trips[0].trains[0].availableFareInfo=[{cabinClasses:[
+    cabin("Y1",3), cabin("C",2), cabin("L",1), cabin("DSB",4)
+  ]}];
+  const onlyBiz=evaluate(f,settings({seatTypes:{ekonomi:false,business:true,loca:false,wheelchair:false}}),search,now);
+  assert.equal(onlyBiz[0].selected,2);
+  const onlyLocaWheelchair=evaluate(f,settings({seatTypes:{ekonomi:false,business:false,loca:true,wheelchair:true}}),search,now);
+  assert.equal(onlyLocaWheelchair[0].selected,5);
+  assert.throws(()=>settings({seatTypes:{ekonomi:false,business:false,loca:false,wheelchair:false}}));
 });

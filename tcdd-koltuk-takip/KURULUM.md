@@ -1,6 +1,6 @@
 # TCDD Koltuk Takip — Chrome / Brave kurulumu
 
-Sürüm **1.1.0**. Güncellemeden sonra `chrome://extensions` içindeki eklenti kartının **Yeniden yükle** simgesine basın. Sekmeyi baştan yüklemek yerine sitede bir sonraki tarihe geçip tekrar eski tarihe dönerek koltukları çok daha hızlı yeniler. O an ekranda seçili olan **herhangi bir tek yön TCDD güzergâhını** (kalkış → varış) destekler.
+Sürüm **1.2.0**. Güncellemeden sonra `chrome://extensions` içindeki eklenti kartının **Yeniden yükle (↻)** simgesine basın. Sekmeyi baştan yüklemek yerine sitede bir sonraki tarihe geçip tekrar eski tarihe dönerek koltukları çok daha hızlı yeniler. O an ekranda seçili olan **herhangi bir tek yön TCDD güzergâhını** (kalkış → varış) destekler; çoklu kalkış saat aralığı, koltuk tipi seçimi (Ekonomi/Business/Loca/Tekerlekli sandalye), otomatik koltuk seçimi (`Devam Et` + cinsiyet seçimi dahil) ve hata/seçim Telegram bildirimleri içerir.
 
 Telegram kullanımı isteğe bağlıdır. Telegram isteyen her kullanıcı aşağıdaki kurulumu kendi botuyla yapar; ortak bot veya hazır anahtar bulunmaz.
 
@@ -54,6 +54,6 @@ Telegram kurulmadan önce yer bulunmuşsa eski sonuç sonradan gönderilmez. Ba�
 - **Sohbet bulunamadı:** Oluşturduğunuz botun sohbetine `/start` veya normal bir mesaj gönderin; eklentide **Botu bağla / sohbeti bul** düğmesine yeniden basın. Bot başka bir uygulamada da kullanılıyorsa o uygulama mesajları alıyor olabilir; bildiğiniz sohbet ID'sini elle girebilirsiniz.
 - **Mesaj gelmiyor:** Hedef sohbeti ve **Telegram'a da bildir** seçeneğini kontrol edin. **Deneme mesajı** gönderip Telegram bölümündeki gönderim durumuna bakın. Botu engellediyseniz engeli kaldırın.
 - **Telegram'ı kapatmak istiyorsunuz:** **Telegram'a da bildir** işaretini kaldırın. Anahtarı da silmek için **Bağlantıyı kaldır** düğmesini kullanın. Bilgisayar bildirimi ve sesli takip bundan etkilenmez.
-- **Sürüm güncellemesi:** Dosyaları mevcut eklenti klasörüne çıkarıp uzantılar sayfasında **Yeniden yükle ⟳** düğmesine basın. Kartta **1.0.5** görünmeli.
+- **Sürüm güncellemesi:** Dosyaları mevcut eklenti klasörüne çıkarıp uzantılar sayfasında **Yeniden yükle ⟳** düğmesine basın. Kartta **1.2.0** görünmeli.
 
 Sefer okuma TCDD sayfasında çalışır; TCDD çerez/oturum tokenı, kimlik veya ödeme bilgisi almaz. Telegram'a bağlanırsanız yalnızca resmi Telegram API'siyle iletişim kurulur. Anahtarınız ve ayarlarınız tarayıcıda yerel olarak saklanır, siteye veya ZIP'e eklenmez. Profilinizi ve anahtar dosyanızı paylaşmayın. Hata veya boş liste “yer yok” olarak kabul edilmez. Canlı TCDD erişimi garanti edilmez.

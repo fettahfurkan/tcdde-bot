@@ -21,12 +21,87 @@ function renderRoute(from,to) {
   sep.textContent="/";
   $("routeTitle").replaceChildren(from,sep,to);
 }
-function readConfig() {return settings({interval:Number($("interval").value),start:$("start").value,end:$("end").value,sound:$("sound").checked,stopOnFound:$("stopOnFound").checked});}
+function renderTimeRanges(ranges) {
+  const list = Array.isArray(ranges) && ranges.length ? ranges : [{start: "00:00", end: "23:59"}];
+  const container = $("timeRanges");
+  container.replaceChildren();
+  for (const r of list) {
+    const row = document.createElement("div");
+    row.className = "range-row";
+    const startInput = document.createElement("input");
+    startInput.type = "time";
+    startInput.className = "range-start";
+    startInput.required = true;
+    startInput.value = r.start || "00:00";
+    startInput.setAttribute("aria-label", "Başlangıç saati");
+    const sep = document.createElement("span");
+    sep.className = "range-sep";
+    sep.textContent = "–";
+    const endInput = document.createElement("input");
+    endInput.type = "time";
+    endInput.className = "range-end";
+    endInput.required = true;
+    endInput.value = r.end || "23:59";
+    endInput.setAttribute("aria-label", "Bitiş saati");
+    const removeBtn = document.createElement("button");
+    removeBtn.type = "button";
+    removeBtn.className = "btn-remove-range";
+    removeBtn.textContent = "×";
+    removeBtn.title = "Aralığı kaldır";
+    removeBtn.setAttribute("aria-label", "Aralığı kaldır");
+    removeBtn.disabled = list.length <= 1;
+    removeBtn.addEventListener("click", () => {
+      if (container.children.length <= 1) return;
+      row.remove();
+      syncRemoveButtons();
+      changed();
+    });
+    startInput.addEventListener("input", changed);
+    startInput.addEventListener("change", changed);
+    endInput.addEventListener("input", changed);
+    endInput.addEventListener("change", changed);
+    row.append(startInput, sep, endInput, removeBtn);
+    container.append(row);
+  }
+  syncRemoveButtons();
+}
+function syncRemoveButtons() {
+  const rows = $("timeRanges").querySelectorAll(".range-row");
+  for (const row of rows) {
+    const btn = row.querySelector(".btn-remove-range");
+    if (btn) btn.disabled = rows.length <= 1;
+  }
+}
+function readTimeRanges() {
+  const rows = Array.from($("timeRanges").querySelectorAll(".range-row"));
+  if (!rows.length) throw new Error("En az bir kalkış saat aralığı girin.");
+  const ranges = rows.map(row => ({
+    start: row.querySelector(".range-start")?.value || "",
+    end: row.querySelector(".range-end")?.value || ""
+  }));
+  if (ranges.some(r => !r.start || !r.end)) throw new Error("Kalkış saatlerini tamamlayın.");
+  return ranges;
+}
+function readConfig() {
+  return settings({
+    interval: Number($("interval").value),
+    timeRanges: readTimeRanges(),
+    seatTypes: {
+      ekonomi: $("typeEkonomi").checked,
+      business: $("typeBusiness").checked,
+      loca: $("typeLoca").checked,
+      wheelchair: $("typeWheelchair").checked
+    },
+    sound: $("sound").checked,
+    stopOnFound: $("stopOnFound").checked,
+    autoSelect: $("autoSelect").checked,
+    gender: $("gender").value
+  });
+}
 async function applyChanges() {
   if(saving || pending || !tabId)return;
   let config;
   try {
-    if(!$("start").value || !$("end").value)throw new Error("Kalkış saatlerini tamamlayın.");
     config=readConfig();
   } catch(e) {$("applyStatus").textContent=e.message;return;}
   const signature=JSON.stringify(config);
@@ -59,7 +134,10 @@ async function refresh() {
     $("badge").dataset.state=badgeState;
     $("badge").textContent=badgeState==="found"?"Yer bulundu":badgeState==="paused"?"Duraklatıldı":badgeState==="active"?"Takip açık":"Hazır";
     $("dot").style.background=badgeState==="paused"?"#d97706":badgeState==="active" || badgeState==="found"?"#059669":"#9ca3af";
-    const timingText=own?[state.config?`Saat: ${state.config.start}–${state.config.end}`:"",state.count?`${state.count}. kontrol`:"",state.lastCheck?`Son: ${clock(state.lastCheck)}`:"",state.nextCheck?`Sonraki: ${clock(state.nextCheck)}`:""].filter(Boolean).join(" · "):"";
+    const rangesText = state.config?.timeRanges?.length
+      ? state.config.timeRanges.map(r => `${r.start}–${r.end}`).join(", ")
+      : state.config ? `${state.config.start}–${state.config.end}` : "";
+    const timingText=own?[rangesText?`Saat: ${rangesText}`:"",state.count?`${state.count}. kontrol`:"",state.lastCheck?`Son: ${clock(state.lastCheck)}`:"",state.nextCheck?`Sonraki: ${clock(state.nextCheck)}`:""].filter(Boolean).join(" · "):"";
     $("timing").textContent=timingText;
     $("timing").hidden=!timingText;
     $("startButton").disabled=!preview.ok || (own && state.enabled);
@@ -67,8 +145,21 @@ async function refresh() {
     $("stopButton").disabled=!state.enabled;
     if(!initialized) {
       const c=preferences || state.config;
-      if(c) for(const key of ["interval","start","end","sound","stopOnFound"]) {
-        if(typeof c[key]==="boolean") $(key).checked=c[key]; else $(key).value=c[key];
+      if(c) {
+        const ranges = Array.isArray(c.timeRanges) && c.timeRanges.length ? c.timeRanges : [{start:c.start || "00:00", end:c.end || "23:59"}];
+        renderTimeRanges(ranges);
+        if(c.seatTypes) {
+          $("typeEkonomi").checked = c.seatTypes.ekonomi !== false;
+          $("typeBusiness").checked = c.seatTypes.business !== false;
+          $("typeLoca").checked = c.seatTypes.loca !== false;
+          $("typeWheelchair").checked = Boolean(c.seatTypes.wheelchair);
+        }
+        for(const key of ["interval","sound","stopOnFound","autoSelect","gender"]) {
+          if(c[key]===undefined) continue;
+          if(typeof c[key]==="boolean") $(key).checked=c[key]; else $(key).value=c[key];
+        }
+      } else {
+        renderTimeRanges([{start:"00:00",end:"23:59"}]);
       }
       initialized=true;
       lastSaved=JSON.stringify(readConfig());
@@ -77,8 +168,9 @@ async function refresh() {
     $("trips").replaceChildren();
     if(own) for(const t of state.trips || []) {
       const row=document.createElement("div");row.className="trip";
-      const normalCls=t.normal>0?"counts has-seat":"counts";
-      for(const [tag,text,cls] of [["b",t.time,""],["span",t.name,"train"],["span",`${t.normal} normal`,normalCls],["span",`${t.wheelchair} engelli`,"excluded"]]) {
+      const count = Number.isInteger(t.selected) ? t.selected : t.normal;
+      const normalCls=count>0?"counts has-seat":"counts";
+      for(const [tag,text,cls] of [["b",t.time,""],["span",t.name,"train"],["span",`${count} seçili`,normalCls],["span",`${t.wheelchair} engelli`,"excluded"]]) {
         const el=document.createElement(tag);el.textContent=text;el.className=cls;row.append(el);
       }
       $("trips").append(row);
@@ -91,7 +183,16 @@ $("form").addEventListener("submit",e=>{
   e.preventDefault();
   action(()=>send("START",{config:readConfig()}));
 });
-for(const id of ["interval","start","end","sound","stopOnFound"]) {
+$("addRange").addEventListener("click", () => {
+  const current = Array.from($("timeRanges").querySelectorAll(".range-row")).map(row => ({
+    start: row.querySelector(".range-start")?.value || "00:00",
+    end: row.querySelector(".range-end")?.value || "23:59"
+  }));
+  current.push({start: "15:00", end: "20:00"});
+  renderTimeRanges(current);
+  changed();
+});
+for(const id of ["interval","typeEkonomi","typeBusiness","typeLoca","typeWheelchair","sound","stopOnFound","autoSelect","gender"]) {
   $(id).addEventListener("input",changed);$(id).addEventListener("change",changed);
 }
 $("stopButton").addEventListener("click",()=>action(()=>send("STOP")));

@@ -1,4 +1,4 @@
-import {telegramApi,parseTelegramFile,normalizeChatId,privateChats,seatMessage} from "./telegram-api.js";
+import {telegramApi,parseTelegramFile,normalizeChatId,privateChats,seatMessage,statusMessage} from "./telegram-api.js";
 export const TELEGRAM_ALARM="tcdd-telegram-retry";
 let transactions=Promise.resolve(),sending=null;
 function transaction(work) {const result=transactions.then(work);transactions=result.catch(()=>{});return result;}
@@ -14,10 +14,12 @@ export async function connectTelegram(input={}) {
   const botToken=input.botToken?parseTelegramFile(input.botToken).botToken:old.botToken;
   if(!botToken)throw new Error("BotFather anahtarını girin veya anahtar dosyasını seçin.");
   const bot=await telegramApi(botToken,"getMe");
-  let chatId=input.chatId?normalizeChatId(input.chatId):(botToken===old.botToken?old.chatId:"");
+  const tokenChanged=Boolean(old.botToken && old.botToken!==botToken);
+  const rawChatId=input.chatId?normalizeChatId(input.chatId):"";
+  let chatId=rawChatId && !(tokenChanged && rawChatId===old.chatId)?rawChatId:(!tokenChanged && botToken===old.botToken?old.chatId:"");
   let chats=[];
   if(!chatId) {
-    chats=privateChats(await telegramApi(botToken,"getUpdates",{timeout:0,limit:100,allowed_updates:["message"]}));
+    chats=privateChats(await telegramApi(botToken,"getUpdates",{timeout:0,limit:100,allowed_updates:["message","edited_message","my_chat_member"]}));
     if(!chats.length && botToken===old.botToken && Array.isArray(old.chats))chats=old.chats;
   }
   await transaction(async()=>{
@@ -71,6 +73,26 @@ export async function queueSeatAlert(data) {
   });
   if(queued)void flushTelegram().catch(()=>{});
   return queued;
+}
+export async function sendStatusAlert(data) {
+  const text=statusMessage(data);
+  if(!text)return false;
+  const c=await config();
+  if(!c.enabled || !c.botToken || !c.chatId)return false;
+  try {
+    await telegramApi(c.botToken,"sendMessage",{chat_id:c.chatId,text,link_preview_options:{is_disabled:true}});
+    await transaction(async()=>{
+      const latest=await config();
+      if(latest.botToken===c.botToken && latest.chatId===c.chatId)await chrome.storage.local.set({telegram:{...latest,lastSentAt:Date.now(),lastError:""}});
+    });
+    return true;
+  } catch(e) {
+    await transaction(async()=>{
+      const latest=await config();
+      if(latest.botToken===c.botToken && latest.chatId===c.chatId)await chrome.storage.local.set({telegram:{...latest,lastError:e?.message || "Telegram durum bildirimi gönderilemedi."}});
+    });
+    return false;
+  }
 }
 export function flushTelegram() {
   if(!sending)sending=drain().finally(()=>{sending=null;});

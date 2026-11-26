@@ -1,6 +1,9 @@
 export const HOST = "https://ebilet.tcddtasimacilik.gov.tr";
 export const RESUME_KEY = "__tcddSeatWatchResume_v1";
+export const SEAT_TYPES = ["ekonomi", "business", "loca", "wheelchair"];
+export const DEFAULT_SEAT_TYPES = {ekonomi: true, business: true, loca: true, wheelchair: false};
 const NORMAL = new Set(["Y1", "C", "L", "B", "D", "N"]);
+const SEAT_CATEGORY = {Y1: "ekonomi", B: "ekonomi", D: "ekonomi", N: "ekonomi", C: "business", L: "loca", DSB: "wheelchair"};
 const STATIONS = {
   98: {name: "ANKARA GAR", label: "Ankara Gar", short: "Ankara Gar"},
   48: {name: "İSTANBUL(PENDİK)", label: "İstanbul (Pendik)", short: "Pendik"}
@@ -83,11 +86,42 @@ export function localSearchDate(search) {
 
 export function settings(input = {}) {
   const interval = Number(input.interval ?? 10);
-  const start = input.start || "00:00", end = input.end || "23:59";
-  const validTime = t => /^([01]\d|2[0-3]):[0-5]\d$/.test(t);
+  const validTime = t => typeof t === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(t);
   if (!Number.isSafeInteger(interval) || interval < 1) throw new Error("Kontrol aralığı en az 1 saniye ve tam sayı olmalı.");
-  if (!validTime(start) || !validTime(end) || start > end) throw new Error("Kalkış saati aralığını kontrol edin.");
-  return {interval, start, end, sound: input.sound !== false, stopOnFound: input.stopOnFound !== false};
+  let timeRanges;
+  if (Array.isArray(input.timeRanges) && input.timeRanges.length) {
+    timeRanges = input.timeRanges.map(r => ({start: r?.start || "", end: r?.end || ""}));
+    if (timeRanges.length === 1 && ((input.start && input.start !== timeRanges[0].start) || (input.end && input.end !== timeRanges[0].end))) {
+      timeRanges[0] = {start: input.start || timeRanges[0].start, end: input.end || timeRanges[0].end};
+    }
+    for (const r of timeRanges) {
+      if (!validTime(r.start) || !validTime(r.end) || r.start > r.end) throw new Error("Kalkış saati aralığını kontrol edin.");
+    }
+  } else {
+    const start = input.start || "00:00", end = input.end || "23:59";
+    if (!validTime(start) || !validTime(end) || start > end) throw new Error("Kalkış saati aralığını kontrol edin.");
+    timeRanges = [{start, end}];
+  }
+  const rawTypes = input.seatTypes && typeof input.seatTypes === "object" ? input.seatTypes : {};
+  const seatTypes = {
+    ekonomi: rawTypes.ekonomi !== undefined ? Boolean(rawTypes.ekonomi) : DEFAULT_SEAT_TYPES.ekonomi,
+    business: rawTypes.business !== undefined ? Boolean(rawTypes.business) : DEFAULT_SEAT_TYPES.business,
+    loca: rawTypes.loca !== undefined ? Boolean(rawTypes.loca) : DEFAULT_SEAT_TYPES.loca,
+    wheelchair: rawTypes.wheelchair !== undefined ? Boolean(rawTypes.wheelchair) : DEFAULT_SEAT_TYPES.wheelchair
+  };
+  if (!SEAT_TYPES.some(k => seatTypes[k])) throw new Error("En az bir koltuk tipi seçili olmalı.");
+  const gender = input.gender === "FEMALE" ? "FEMALE" : "MALE";
+  return {
+    interval,
+    start: timeRanges[0].start,
+    end: timeRanges[0].end,
+    timeRanges,
+    seatTypes,
+    sound: input.sound !== false,
+    stopOnFound: input.stopOnFound !== false,
+    autoSelect: input.autoSelect !== false,
+    gender
+  };
 }
 
 export function departure(value) {
@@ -105,22 +139,35 @@ export function departure(value) {
   return {ms, day:tr.slice(0,10), time:tr.slice(11,16)};
 }
 
-export function seatCounts(train) {
+export function seatBreakdown(train, seatTypes = DEFAULT_SEAT_TYPES) {
   if (!Array.isArray(train.availableFareInfo) || !train.availableFareInfo.length) throw new Error("Koltuk sınıfları eksik; yer yok sonucu çıkarılamaz.");
-  const normal = new Map(), disabled = new Map();
+  const buckets = {ekonomi: new Map(), business: new Map(), loca: new Map(), wheelchair: new Map()};
+  const selectedCabinIds = [];
   for (const fare of train.availableFareInfo) {
     if (!Array.isArray(fare.cabinClasses) || !fare.cabinClasses.length) throw new Error("Koltuk bilgisi eksik.");
     for (const cabin of fare.cabinClasses) {
       const code = cabin?.cabinClass?.code;
       const count = cabin?.availabilityCount;
       if (!Number.isInteger(count) || count < 0) throw new Error("Koltuk sayısı belirsiz.");
-      const target = code === "DSB" ? disabled : NORMAL.has(code) ? normal : null;
-      if (!target) throw new Error(`Tanınmayan koltuk sınıfı: ${code || "boş"}.`);
+      const cat = SEAT_CATEGORY[code];
+      if (!cat) throw new Error(`Tanınmayan koltuk sınıfı: ${code || "boş"}.`);
       const key = `${code}:${cabin.cabinClass.id ?? code}`;
-      target.set(key, Math.max(target.get(key) || 0, count));
+      buckets[cat].set(key, Math.max(buckets[cat].get(key) || 0, count));
+      if (seatTypes[cat] && count > 0 && cabin.cabinClass.id != null && !selectedCabinIds.includes(cabin.cabinClass.id)) {
+        selectedCabinIds.push(cabin.cabinClass.id);
+      }
     }
   }
-  return {normal:[...normal.values()].reduce((a,b)=>a+b,0), wheelchair:[...disabled.values()].reduce((a,b)=>a+b,0)};
+  const sum = m => [...m.values()].reduce((a, b) => a + b, 0);
+  const byType = {ekonomi: sum(buckets.ekonomi), business: sum(buckets.business), loca: sum(buckets.loca), wheelchair: sum(buckets.wheelchair)};
+  const normal = byType.ekonomi + byType.business + byType.loca;
+  const selected = SEAT_TYPES.reduce((total, k) => total + (seatTypes[k] ? byType[k] : 0), 0);
+  return {normal, wheelchair: byType.wheelchair, selected, byType, selectedCabinIds};
+}
+
+export function seatCounts(train) {
+  const {normal, wheelchair} = seatBreakdown(train);
+  return {normal, wheelchair};
 }
 
 export function evaluate(snapshot, config, expectedSearch, now = Date.now()) {
@@ -129,6 +176,8 @@ export function evaluate(snapshot, config, expectedSearch, now = Date.now()) {
   if (searchKey(snapshot.search) !== searchKey(expectedSearch)) throw new Error("Tarih veya güzergâh değişti. Doğru aramada takibi yeniden başlatın.");
   const day = localSearchDate(expectedSearch);
   if (!Array.isArray(snapshot.trips)) throw new Error("Sefer listesi okunamadı.");
+  const ranges = Array.isArray(config.timeRanges) && config.timeRanges.length ? config.timeRanges : [{start: config.start, end: config.end}];
+  const seatTypes = config.seatTypes || DEFAULT_SEAT_TYPES;
   const result = new Map();
   for (const choice of snapshot.trips) {
     if (!Array.isArray(choice.trains) || !choice.trains.length) throw new Error("Sefer bilgisi eksik.");
@@ -136,10 +185,21 @@ export function evaluate(snapshot, config, expectedSearch, now = Date.now()) {
     const train = choice.trains[0];
     if (train.departureStationId !== expectedRoute.departureStationId || train.arrivalStationId !== expectedRoute.arrivalStationId) throw new Error("Sefer güzergâhı eşleşmiyor.");
     const dt = departure(train.segments?.[0]?.departureTime);
-    if (dt.day !== day || dt.time < config.start || dt.time > config.end || dt.ms <= now) continue;
+    const inRange = ranges.some(r => dt.time >= r.start && dt.time <= r.end);
+    if (dt.day !== day || !inRange || dt.ms <= now) continue;
     if (train.id == null) throw new Error("Sefer kimliği eksik.");
-    const counts = seatCounts(train);
-    const trip = {key:`${train.id}/${dt.ms}`, name:String(train.number || train.name || train.id), time:dt.time, ...counts};
+    const breakdown = seatBreakdown(train, seatTypes);
+    const trip = {
+      key: `${train.id}/${dt.ms}`,
+      trainId: train.id,
+      name: String(train.number || train.name || train.id),
+      time: dt.time,
+      normal: breakdown.normal,
+      wheelchair: breakdown.wheelchair,
+      selected: breakdown.selected,
+      byType: breakdown.byType,
+      normalCabinIds: breakdown.selectedCabinIds
+    };
     const old = result.get(trip.key);
     if (old && JSON.stringify(old) !== JSON.stringify(trip)) throw new Error("Aynı sefer için çelişkili sayılar alındı.");
     result.set(trip.key, trip);

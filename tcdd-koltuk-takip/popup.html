@@ -36,19 +36,40 @@
     </section>
 
     <form id="form" class="control-form">
-      <div class="input-grid">
-        <label class="input-group" for="start">
-          <span>Başlangıç saati</span>
-          <input id="start" type="time" value="00:00" required>
-        </label>
-        <label class="input-group" for="end">
-          <span>Bitiş saati</span>
-          <input id="end" type="time" value="23:59" required>
-        </label>
-        <label class="input-group" for="interval">
-          <span>Aralık (sn)</span>
-          <input id="interval" type="number" min="1" step="1" value="10" required>
-        </label>
+      <div class="ranges-block">
+        <div class="ranges-header">
+          <span class="field-title">Kalkış saat aralıkları</span>
+          <button type="button" id="addRange" class="btn-add-range">+ Aralık ekle</button>
+        </div>
+        <div id="timeRanges" class="ranges-list"></div>
+      </div>
+
+      <div class="seat-types-block">
+        <div class="seat-types-top">
+          <span class="field-title">Koltuk tipleri</span>
+          <label class="interval-inline" for="interval">
+            <span>Aralık (sn)</span>
+            <input id="interval" type="number" min="1" step="1" value="10" required>
+          </label>
+        </div>
+        <div class="seat-types-grid">
+          <label class="check">
+            <input id="typeEkonomi" type="checkbox" checked>
+            <span>Ekonomi</span>
+          </label>
+          <label class="check">
+            <input id="typeBusiness" type="checkbox" checked>
+            <span>Business</span>
+          </label>
+          <label class="check">
+            <input id="typeLoca" type="checkbox" checked>
+            <span>Loca</span>
+          </label>
+          <label class="check">
+            <input id="typeWheelchair" type="checkbox">
+            <span>Tekerlekli sandalye</span>
+          </label>
+        </div>
       </div>
 
       <div class="options-list">
@@ -60,6 +81,16 @@
           <input id="stopOnFound" type="checkbox" checked>
           <span>Koltuk bulunduğunda takibi durdur</span>
         </label>
+        <div class="option-row">
+          <label class="check">
+            <input id="autoSelect" type="checkbox" checked>
+            <span>Koltuk bulunduğunda otomatik seç</span>
+          </label>
+          <select id="gender" class="gender-select" aria-label="Cinsiyet">
+            <option value="MALE" selected>Erkek</option>
+            <option value="FEMALE">Kadın</option>
+          </select>
+        </div>
       </div>
 
       <div class="actions">

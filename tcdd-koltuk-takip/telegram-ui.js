@@ -45,13 +45,19 @@ export function initTelegram(send) {
     const data=await send("TELEGRAM_CONNECT",{config:{botToken:$("tgToken").value.trim(),chatId:$("tgChatId").value.trim()}});
     $("tgToken").value="";dirty=false;render(data);
     $("tgStatus").textContent=data.chatId?"Telegram bağlı. Boş koltuk uyarıları bu sohbete gönderilecek.":
-      data.chats?.length?"Bildirimin gideceği kendinize ait hedef sohbeti seçin.":"Botu Telegram'da açıp /start gönderin; ardından Botu bağla / sohbeti bul'a basın.";
+      data.chats?.length?"Bildirimin gideceği kendinize ait hedef sohbeti seçin.":
+      data.botUsername?`Aşağıdaki @${data.botUsername} bağlantısını açıp Telegram'da /start gönderin (BotFather'a değil), sonra tekrar Bağla / Sohbet bul'a basın.`:
+      "Botu Telegram'da açıp /start gönderin; ardından Bağla / Sohbet bul'a basın.";
   }
   $("tgConnect").addEventListener("click",()=>work(connect));
   $("tgChats").addEventListener("change",()=>{
     if(!$("tgChats").value)return;$("tgChatId").value=$("tgChats").value;dirty=true;void work(connect);
   });
-  $("tgToken").addEventListener("input",()=>{dirty=true;});$("tgChatId").addEventListener("input",()=>{dirty=true;});
+  $("tgToken").addEventListener("input",()=>{
+    dirty=true;
+    if($("tgToken").value.trim() && view.chatId && $("tgChatId").value.trim()===view.chatId) $("tgChatId").value="";
+  });
+  $("tgChatId").addEventListener("input",()=>{dirty=true;});
   $("tgFile").addEventListener("change",()=>work(async()=>{
     const file=$("tgFile").files[0];if(!file)return;
     if(file.size>65536)throw new Error("64 KB'tan küçük bir anahtar/ayar dosyası seçin.");

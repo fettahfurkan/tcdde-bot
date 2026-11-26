@@ -1,63 +1,99 @@
-# TCDD Koltuk Takip — Chrome eklentisi
+# TCDD Koltuk Takip — Chrome / Brave Eklentisi
 
-Güncel sürüm **1.1.0**. Sekmeyi baştan yüklemek yerine sitede bir sonraki tarihe geçip tekrar eski tarihe dönerek koltukları sayfa içinde hızlıca yeniler. O an ekranda seçili olan **herhangi bir tek yön TCDD güzergâhını** (kalkış → varış) destekler. Telegram kurulumunda eksik adım açıkça gösterilir ve bulunan sohbetler pencere kapatılsa da korunur. Her kullanıcı kendi BotFather anahtarını eklentiden girerek Telegram bildirimi bağlayabilir. Saat aralığı ve yenileme süresi değişiklikleri otomatik uygulanır; Kaydet/Güncelle düğmesi gerekmez. Kontrol aralığı en az 1 saniyedir.
+Güncel sürüm **1.2.0**.
 
-**İlk kurulum için:** [Adım adım kurulum ve kişisel Telegram bağlantısı](tcdd-koltuk-takip/KURULUM.md). ZIP paketinin içindeki `KURULUM.md` de aynı yönergedir.
+Python, terminal veya harici bot sunucusu gerektirmez. Normal açtığınız Chrome/Brave içindeki TCDD sefer listesinde (`/sefer-listesi`) çalışır; seçtiğiniz saat aralıklarına ve koltuk tiplerine göre müsaitlik yakaladığında **koltuğu otomatik olarak seçip 10 dakikalık süreyle kilitler** ve masaüstü/ses/Telegram üzerinden haber verir.
 
-Python veya terminal gerektirmez. Normal açtığınız Chrome/Brave içindeki TCDD sefer listesinde çalışır. Açık aramanın tarihi ve seçili güzergâhı kullanılır. Eklentiden **kontrol aralığı** girilir; Başlat'a basılınca sayfa hemen ve ardından bu aralıkla yenilenir. Yenilenen listedeki **DSB / tekerlekli sandalye** yerleri normal koltuklara eklenmez.
+**Hızlı kurulum rehberi:** [tcdd-koltuk-takip/KURULUM.md](tcdd-koltuk-takip/KURULUM.md)
+
+---
+
+## v1.2.0 Yeni Özellikler
+
+- **Otomatik Koltuk Seçimi ve Kilitleme (`Devam Et` dahil):** Müsait koltuk yakalandığında sekmeyi öne alır, hedef sefer kartını açar, seçili koltuk tipine uygun vagon tipini seçip **Seçin → Devam Et** ile `/koltuk-haritasi` ekranına geçer; uygun vagonda boş koltuğa tıklayıp cinsiyeti (varsayılan **Erkek**, popup üzerinden **Erkek / Kadın** seçilebilir) işaretleyerek koltuğu 10 dakikalık ödeme süresiyle kilitler.
+- **Çoklu Kalkış Saat Aralığı:** `+ Aralık ekle` düğmesiyle birden fazla kalkış saat aralığı tanımlayabilirsiniz (ör. `10:00–11:00` ve `15:00–20:00`). Yalnızca tanımlı aralıkların herhangi birinde kalkan seferler izlenir.
+- **Koltuk Tipi Filtreleri (Checkbox):** **Ekonomi**, **Business**, **Loca** ve **Tekerlekli sandalye** seçeneklerini ayrı ayrı işaretleyebilirsiniz. Hem arama hem de otomatik koltuk seçimi yalnızca işaretli tiplere göre çalışır (varsayılan olarak Tekerlekli sandalye kapalıdır).
+- **Gelişmiş Telegram Bildirimleri:**
+  - Koltuk bulunduğunda müsait sefer özeti gönderilir.
+  - **Otomatik koltuk seçimi tamamlandığında** (veya seçilemezse nedeni ile birlikte) vagon, koltuk numarası ve cinsiyet bilgisiyle ayrı bildirim gönderilir.
+  - **Bot bir sorun nedeniyle durduğunda** (güvenlik doğrulaması, zaman aşımı, sekmenin kapanması, sefer listesinden ayrılma vb.) Telegram'dan uyarı mesajı atılır.
+
+---
 
 ## Kurulum
 
-1. Chrome'da `chrome://extensions`, Brave'de `brave://extensions` açın.
-2. **Geliştirici modu**nu açın.
-3. **Paketlenmemiş öğe yükle** düğmesine basın.
-4. Bu projenin içindeki **tcdd-koltuk-takip** klasörünü seçin. ZIP'ten kuruyorsanız ZIP'i çıkarıp içinde doğrudan `manifest.json` bulunan klasörü seçin. ZIP dosyasını seçmeyin.
-5. Eklentiyi araç çubuğuna sabitleyin.
+1. Chrome'da `chrome://extensions` veya Brave'de `brave://extensions` adresini açın.
+2. Sağ üstten **Geliştirici modu**nu açın.
+3. **Paketlenmemiş öğe yükle** düğmesine tıklayın.
+4. Bu projenin içindeki **`tcdd-koltuk-takip`** klasörünü seçin (içinde doğrudan `manifest.json` bulunan klasör; ZIP dosyasının kendisini seçmeyin).
+5. Eklentiyi tarayıcı araç çubuğuna sabitleyin.
 
-## Kullanım
+**Güncelleme yapıyorsanız:** `chrome://extensions` sayfasında **TCDD Koltuk Takip** kartındaki **Yeniden yükle (↻)** simgesine basmanız yeterlidir (sürüm **1.2.0** görünmelidir).
 
-1. TCDD'yi normal açın. İstediğiniz güzergâh için **tek yön** araması yapın ve istediğiniz tarihi seçin. Seferlerin listelendiği ekranda kalın.
-2. Eklentinin simgesine tıklayın. Gösterilen tarihi kontrol edin.
-3. Kontrol aralığını saniye cinsinden girin (varsayılan 10, en az 1). Örneğin 1, 5, 10 veya 30 seçebilirsiniz.
-4. **Aranacak seferlerin kalkış saatleri** alanında örneğin 08:00–18:30 seçin. Yalnızca bu aralıktaki seferler bildirilir; başlangıç/bitiş dahil ve Türkiye saatidir. Tüm gün için 00:00–23:59 bırakın. Tarih eklentiden değiştirilmez; açık aramanın tarihi kullanılır.
-5. **Başlat**a basın. Eklenti penceresi kapansa da takip sürer. **Durdur** ile biter.
+---
 
-Yer bulununca masaüstü bildirimi, araç çubuğunda **VAR** işareti ve isteğe bağlı ses verilir. **Uyarıyı dene** düğmesiyle ses/bildirimi kontrol edebilirsiniz. Varsayılan olarak yer bulununca yenileme durur; isterseniz bu seçeneği kaldırabilirsiniz. Bildirime tıklamak takip sekmesini öne getirir. Koltuk tutulmaz, bilet alınmaz.
+## Nasıl Çalışır?
 
-Saat aralığını, kontrol süresini veya uyarı seçeneklerini değiştirmek yeterlidir; geçerli seçimler otomatik saklanır. Takip açıkken saat değişikliği son kontrol listesini yeni aralığa göre hemen süzer ve güncel sonuç almak için yeni kontrol başlatır. Sayfa zaten yükleniyorsa ikinci yenileme yapılmaz; gelen sonuç yeni saatlere göre değerlendirilir. Süre değişikliği bekleyen zamanlayıcıyı yeni süreye göre ayarlar. Popup kapatılsa da son seçim korunur. Geçersiz/eksik bir saat yazılırsa önceki geçerli ayar korunur ve açıklama gösterilir.
+1. **Sefer Listesini Açma:** `https://ebilet.tcddtasimacilik.gov.tr/` üzerinden istediğiniz herhangi bir **tek yön** güzergâh ve tarih için arama yapıp `/sefer-listesi` ekranında kalın.
+2. **Filtre ve Ayarlar:** Eklenti penceresini açıp:
+   - **Kalkış saat aralıkları**nı girin (gerekirse `+ Aralık ekle` ile ek aralıklar ekleyin).
+   - **Koltuk tipleri**nden izlemek istediklerinizi işaretleyin (*Ekonomi, Business, Loca, Tekerlekli sandalye*).
+   - **Aralık (sn)** alanından kontrol sıklığını belirleyin (varsayılan `10`, en az `1` saniye).
+   - **Koltuk bulunduğunda otomatik seç** seçeneğini ve cinsiyeti (**Erkek** / **Kadın**) ayarlayın.
+   - Tüm ayarlar anında kaydedilir ve takip açıkken otomatik uygulanır.
+3. **Hızlı Sayfa İçi Yenileme:** **Başlat**'a bastığınızda eklenti, her seferinde tüm sekmeyi yeniden yüklemek yerine TCDD arayüzünde bir sonraki tarihe geçip tekrar hedef tarihe dönerek sefer listesini sayfa içinde hızlıca tazeler (arayüze erişilemezse yedek olarak tam sekme yenilemesi kullanılır).
+4. **Koltuk Yakalama ve Otomatik Seçim Akışı:**
+   - Seçili saat aralıklarında ve işaretli koltuk tiplerinde müsaitlik görüldüğünde takip durdurulur, sekme öne alınır, masaüstü bildirimi, ses ve Telegram uyarısı tetiklenir.
+   - Otomatik seçim açıksa eklenti sırayla:
+     1. `/sefer-listesi` üzerinde hedef seferin detayını açar,
+     2. İşaretli koltuk tiplerinden müsait olanı seçip **Seçin** ve **Devam Et** düğmelerine basar,
+     3. `/koltuk-haritasi` açıldığında uygun koltuğu bulunan vagona geçer,
+     4. Cinsiyet kısıtı çakışmayan ilk müsait koltuğa tıklayıp seçili cinsiyeti (**Erkek** / **Kadın**) işaretler,
+     5. Koltuk TCDD tarafından 10 dakikalık geri sayımla kilitlendiğinde durur ve Telegram/masaüstü bildirimi gönderir.
+   - Ödeme ve kişisel bilgi adımı kullanıcıya bırakılır; bilet otomatik satın alınmaz.
 
-**Başlat** ilk takibi açmak veya durmuş takibe yeniden başlamak içindir. Takip kapalıyken ayar değiştirmek kendiliğinden takip başlatmaz. Seçilen kontrol süresi, sonuç başarıyla okunduktan sonraki beklemedir; sayfanın yükleme süresi buna eklenir. Yenilemeler üst üste bindirilmez. Kısa süreler sekme içi zamanlayıcıyla, ek olarak tarayıcı alarmıyla yürütülür. İki zamanlayıcı birlikte tetiklense de yalnızca bir yenileme yapılır. Arka plandaki veya uyuyan sekmelerde tarayıcı zamanlamayı geciktirebilir; kesin saniye garantisi yoktur.
+---
 
-Tarayıcı ve takip sekmesi açık, bilgisayar uyanık kalmalıdır. İşletim sistemi bildirimleri engelliyorsa masaüstü uyarısı görünmeyebilir. Tarayıcı yeniden başlatılırsa takip otomatik başlamaz; doğru seferde Başlat'a yeniden basın.
+## Düzeltilen Hatalar (v1.2.0 Bug Fixes)
 
-## Yenileme ve doğrulama
+- **Sefer Kartı Açılmama Hatası (Bootstrap Collapse):** TCDD sefer listesinde `#gidisNbtn` düğmesinin kendisi değil içindeki `[data-toggle="collapse"]` elemanı akordeonu tetiklediği için tıklama hedefi düzeltildi.
+- **Kısıtsız Koltukların Atlanması (`genderRestriction: "NONE"`):** TCDD koltuk haritasında cinsiyet kısıtı olmayan koltuklar `genderRestriction: "NONE"` döndürdüğünden, yalnızca gerçek `"MALE"` / `"FEMALE"` kısıtları filtrelenecek şekilde düzeltildi; `wagonTooltip` satır/sütun ayrıştırması sağlamlaştırıldı.
+- **BotFather / Yeni Bot Anahtarında Sohbet Bulunamama Sorunu:**
+  - Önceden başka bir bot bağlıyken yeni bir BotFather anahtarı girildiğinde eski botun `Sohbet ID` değeri input alanında kaldığı için `getUpdates` çağrılmıyordu; artık yeni anahtar girildiğinde eski `Sohbet ID` otomatik temizlenip yeni botun sohbetleri taranıyor.
+  - Telegram `getUpdates` sorgusu yalnızca `message` yerine `message`, `edited_message` ve `my_chat_member` olaylarını da kapsayacak şekilde genişletildi; böylece yeni açılan botlarda `/start` / başlatma etkileşimleri kaçırılmıyor.
+  - Sohbet bulunamadığında kullanıcıyı BotFather yerine kendi `@bot_adi` bağlantısına `/start` göndermeye yönlendiren net durum mesajı eklendi.
 
-Eklenti gerçek sekme yenilemesi yapar (`tabs.reload`, önbelleği atlayarak). Yeni belge yüklenmeden önceki sayfadaki koltukları güncel kabul etmez. TCDD yenilemede arama bilgisini kaybederse, yalnızca kaydedilen tarih/güzergâh/yolcu adetleri TCDD'nin arama durumuna geri konur ve kendi sefer listesi yeniden açılır. Ayrı bir HTTP istemcisi, tarayıcı otomasyonu, çerez aktarımı veya gizleme yöntemi kullanılmaz.
+---
 
-**Güvenlik doğrulaması çıkarsa takip duraklatılır.** Doğrulamayı kendiniz tamamlayın; doğru sefer listesini açıp Başlat'a tekrar basın. Doğrulama çözülmez veya atlanmaz. Bağlantı/okuma hatası ve boş liste “yer yok” olarak kabul edilmez. Tarih veya güzergâh değişirse ya da koltuk seçimi/ödeme ekranına geçilirse yenileme durur.
+## Kişisel Telegram Bildirimi
 
-Sefer okuma yalnızca `ebilet.tcddtasimacilik.gov.tr` üzerinde çalışır. TCDD kimlik, parola, ödeme, çerez veya oturum tokenları okunmaz. Telegram'ı bağlayan kullanıcı için yalnızca resmi `api.telegram.org` adresiyle iletişim kurulur; başka bir aracı sunucu kullanılmaz. Saklanan bilgiler açık aramanın tarihi/güzergâhı/yolcu adetleri, takip ayarları ve son kontrolün sefer/koltuk listesidir. Tam son liste saat filtresi değiştiğinde görüntüyü yeniden süzmek için tutulur; eski veriden yeni müsaitlik bildirimi üretilmez.
+Ortak bot veya gömülü anahtar yoktur; her kullanıcı kendi botunu bağlar:
 
-## Kişisel Telegram bildirimi
+1. Telegram'da [@BotFather](https://t.me/BotFather) ile `/newbot` diyerek kendi botunuzu oluşturun ve HTTP API anahtarını kopyalayın.
+2. Eklentide **Telegram bildirimi** bölümünü açın, **BotFather API anahtarı** alanına anahtarınızı yapıştırın (veya TXT/JSON dosyasından yükleyin) ve **Bağla / Sohbet bul**'a basın.
+3. Eklentide çıkan **`@botunuz` botunu Telegram'da aç** bağlantısına tıklayıp **kendi botunuza** `/start` gönderin *(BotFather'a değil)*.
+4. Eklentide tekrar **Bağla / Sohbet bul**'a basın ve açılan listeden kendi özel sohbetinizi seçin.
+5. **Deneme mesajı** ile bağlantıyı doğrulayın.
 
-Ortak bot veya pakete gömülü anahtar yoktur. Her kullanıcı kendi botunu kendi Chrome/Brave profilinde bağlar:
+> Not: Aynı botu birden fazla kişi kullanırsa Telegram `getUpdates` o bota son 24 saatte yazan tüm sohbetleri listeler. Herkesin kendi BotFather botunu oluşturması önerilir.
 
-1. Telegram'da BotFather ile bot oluşturun ve verdiği API anahtarını alın.
-2. Kendi botunuzu Telegram'da açıp `/start` gönderin.
-3. Eklentide **Telegram bildirimi** bölümünü açın. **Bot anahtarı** alanına kendi anahtarınızı girin. İsterseniz **Anahtar / ayar dosyasından bağla** ile bir TXT dosyası veya `botToken` ve isteğe bağlı `chatId` alanları içeren JSON seçebilirsiniz.
-4. **Botu bağla / sohbeti bul** düğmesine basın. Bulunan özel sohbetlerden **bildirimin gönderileceği kendi sohbetinizi seçin**. Tek sohbet olsa da hedefi kullanıcı seçer. Hiç sohbet bulunmazsa doğru bota `/start` veya normal bir mesaj gönderip yeniden deneyin. Bot başka bir uygulamada kullanılıyorsa mesajları o uygulama alıyor olabilir; bildiğiniz sohbet ID'sini elle de girebilirsiniz.
-5. **Telegram'a da bildir** açıkken normal koltuk uyarısı yalnızca seçilen sohbete gider. **Deneme mesajı** ile bağlantıyı sınayın. Grup/kanal için bildiğiniz sayısal sohbet ID'sini elle girmeniz ve bota gereken mesaj iznini vermeniz gerekir.
+---
 
-BotFather anahtarı eklentideki **BotFather API anahtarı** alanına girilir. Telegram'daki bot sohbetine `/start` veya normal bir mesaj gönderilir. Anahtarı sohbet mesajı olarak göndermek eklentiyi bağlamaz. Durum **Anahtar gerekli**, **Sohbet seçilmeli**, **Bildirim kapalı** veya **Açık** olarak gösterilir. Bulunan hedef listesi popup yeniden açıldığında da korunur.
+## Güvenlik, Gizlilik ve Sınırlar
 
-Telegram bağlı değilken veya kapalıyken bulunan koltuklar için geriye dönük mesaj gönderilmez. Böyle bir durumda gönderilmeme nedeni Telegram bölümünde gösterilir. Önce Deneme mesajı'nın ulaştığını doğrulayın; ardından sefer takibini **Başlat** ile yeniden açarak güncel koltuk sorgusu yapın.
+- Sefer okuma ve otomatik seçim yalnızca `https://ebilet.tcddtasimacilik.gov.tr/*` üzerinde çalışır. TCDD giriş parolası, kimlik/ödeme bilgisi veya çerez okunmaz.
+- **Güvenlik doğrulaması (CAPTCHA)** çıkarsa eklenti durur ve Telegram/masaüstü bildirimi gönderir; doğrulamayı elle tamamlamanız gerekir.
+- Telegram anahtarı yalnızca tarayıcının yerel `storage.local` alanında tutulur ve yalnızca resmi `https://api.telegram.org` adresiyle haberleşir.
+- Bu sürüm **tek yön** ve **direkt** seferler içindir.
 
-Mesaj, seçilen aralıktaki yeni müsait seferlerin tarihi, saati, adı, normal koltuk sayısı ve kontrol zamanını içerir. DSB yerleri bildirim sebebi değildir. Sürekli müsait kalan aynı sefer tekrar tekrar gönderilmez. Telegram hatası masaüstü bildirimini veya takibi durdurmaz. Geçici ağ/hız sınırı hataları en fazla iki kez daha denenir; üç dakikadan eski bir mesaj güncelmiş gibi gönderilmez. Yeni bir uyarı bekleyen eski bilgiyi yeniler. Gönderim durumu Telegram bölümünde gösterilir.
+---
 
-Anahtar `storage.local` içinde yalnızca eklentinin güvenilir arayüz/arka plan bağlamlarına açık tutulur; TCDD sayfasına, içerik betiklerine, senkron depolamaya veya ZIP'e yazılmaz. Tarayıcı depolaması şifreli bir anahtar kasası değildir; profilinizi paylaşmayın. **Bağlantıyı kaldır** anahtarı ve bekleyen mesajı siler. Hedef veya bot değişirse önceki hedef için bekleyen bildirim yeni sohbete aktarılmaz. İzinler: yerel ayar, zamanlayıcı, sayfa okuma, bildirim ve ses; Telegram için yalnızca resmi API adresine erişim.
+## Geliştirici Testleri
 
-## Doğrulama ve sınırlar
+`tcdd-koltuk-takip` klasörü içinde:
 
-Geliştirici kontrolü: `tcdd-koltuk-takip` klasöründe `node --test tests/*.test.js`.
+```bash
+npm test
+```
 
-Testler DSB ayrımı, saat filtresi, yenileme, otomatik ayar, Telegram hedef seçimi, anahtarın arayüz yanıtlarından gizlenmesi, mesaj kapsamı, ağ hatası/yeniden deneme ve eski mesajları reddetmeyi kapsar. Eklenti denemeleri sahte anahtar ve örnek Telegram/TCDD yanıtlarıyla yapılır; gerçek kullanıcıya test mesajı gönderilmez. Canlı TCDD erişimi ve doğrulama ekranının geçilmesi garanti edilmez. Site bileşenleri değişirse eklentinin uyarlanması gerekebilir. Bu sürüm seçili tek yön güzergâh ve direkt seferler içindir.
+Mevcut test paketi (**53 test**) koltuk tipi filtreleri, çoklu saat aralıkları, DSB ayrımı, tarih geçişli yenileme, otomatik koltuk seçimi tetiklemesi ve Telegram bot/sohbet/hata senaryolarını doğrular.

@@ -1,4 +1,4 @@
-const TOKEN=/(?<![A-Za-z0-9_-])\d{6,12}:[A-Za-z0-9_-]{25,}(?![A-Za-z0-9_-])/g;
+const TOKEN=/(?<![A-Za-z0-9_-])\d{5,15}:[A-Za-z0-9_-]{25,}(?![A-Za-z0-9_-])/g;
 export class TelegramError extends Error {
   constructor(message,{retryable=false,retryAfter=0}={}) {super(message);this.retryable=retryable;this.retryAfter=retryAfter;}
 }
@@ -16,7 +16,7 @@ export function normalizeChatId(value) {
   return result;
 }
 export async function telegramApi(token,method,payload={},fetcher=globalThis.fetch) {
-  if(!/^\d{6,12}:[A-Za-z0-9_-]{25,}$/.test(token || ""))throw new TelegramError("Bot anahtarı geçersiz.");
+  if(!/^\d{5,15}:[A-Za-z0-9_-]{25,}$/.test(token || ""))throw new TelegramError("Bot anahtarı geçersiz.");
   if(!["getMe","getUpdates","sendMessage"].includes(method))throw new Error("Telegram yöntemi desteklenmiyor.");
   let response,data;
   try {
@@ -40,18 +40,34 @@ export async function telegramApi(token,method,payload={},fetcher=globalThis.fet
 export function privateChats(updates) {
   const chats=new Map();
   for(const update of Array.isArray(updates)?updates:[]) {
-    const message=update?.message,chat=message?.chat;
-    if(chat?.type!=="private" || chat.id==null || message?.from?.is_bot)continue;
-    chats.set(String(chat.id),{id:String(chat.id),label:String(chat.username?`@${chat.username}`:chat.first_name || "Özel sohbet").slice(0,80)});
+    const entry=update?.message || update?.edited_message || update?.my_chat_member;
+    const chat=entry?.chat;
+    if(chat?.type!=="private" || chat.id==null || entry?.from?.is_bot)continue;
+    const first=chat.first_name || entry?.from?.first_name || "";
+    const user=chat.username || entry?.from?.username || "";
+    chats.set(String(chat.id),{id:String(chat.id),label:String(user?`@${user}`:first || "Özel sohbet").slice(0,80)});
   }
   return [...chats.values()];
 }
-export function seatMessage({day,route,lastCheck,trips}) {
-  const available=(trips || []).filter(t=>Number.isInteger(t.normal) && t.normal>0);
+export function seatMessage({day,route,lastCheck,trips,seatTypes}) {
+  const countOf=t=>Number.isInteger(t.selected)?t.selected:t.normal;
+  const available=(trips || []).filter(t=>Number.isInteger(countOf(t)) && countOf(t)>0);
   if(!available.length)return "";
   const date=String(day).split("-").reverse().join(".");
   const checked=new Date(lastCheck).toLocaleString("tr-TR",{timeZone:"Europe/Istanbul"});
-  const rows=available.slice(0,12).map(t=>`${String(t.time).slice(0,5)} · ${String(t.name).slice(0,70)}: ${t.normal} normal koltuk`);
+  const includeWheelchair=Boolean(seatTypes?.wheelchair);
+  const rows=available.slice(0,12).map(t=>`${String(t.time).slice(0,5)} · ${String(t.name).slice(0,70)}: ${countOf(t)} ${includeWheelchair?"koltuk":"normal koltuk"}`);
   return ["TCDD — Normal koltuk bulundu",route || "TCDD Sefer Bildirimi",`Tarih: ${date}`,"",...rows,"",
-    `Kontrol: ${checked} (Türkiye saati)`,"Tekerlekli sandalye yerleri sayılmadı.","Müsaitlik değişebilir; koltuk tutulmaz.","https://ebilet.tcddtasimacilik.gov.tr/"].join("\n").slice(0,4000);
+    `Kontrol: ${checked} (Türkiye saati)`,includeWheelchair?"Seçili koltuk tipleri (tekerlekli sandalye dahil) arandı.":"Tekerlekli sandalye yerleri sayılmadı.","Müsaitlik değişebilir; koltuk tutulmaz.","https://ebilet.tcddtasimacilik.gov.tr/"].join("\n").slice(0,4000);
+}
+
+export function statusMessage({title,route,day,detail,time=Date.now()}) {
+  if(!title && !detail)return "";
+  const lines=[title || "TCDD Koltuk Takip"];
+  if(route)lines.push(route);
+  if(day)lines.push(`Tarih: ${String(day).split("-").reverse().join(".")}`);
+  if(detail)lines.push("",String(detail));
+  const checked=new Date(time).toLocaleString("tr-TR",{timeZone:"Europe/Istanbul"});
+  lines.push("",`Saat: ${checked} (Türkiye saati)`,"https://ebilet.tcddtasimacilik.gov.tr/");
+  return lines.join("\n").slice(0,4000);
 }

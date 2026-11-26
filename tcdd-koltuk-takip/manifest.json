@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "TCDD Koltuk Takip",
-  "version": "1.1.0",
-  "description": "Açık TCDD seferini sonraki tarihe geçip tekrar eski tarihe dönerek yeniler; normal koltukları izler.",
+  "version": "1.2.0",
+  "description": "Açık TCDD seferlerini çoklu saat aralığı ve koltuk tipine göre izler, bulduğunda koltuğu otomatik seçip Telegram'dan bildirir.",
   "minimum_chrome_version": "120",
   "permissions": ["storage", "alarms", "scripting", "notifications", "offscreen"],
   "host_permissions": ["https://ebilet.tcddtasimacilik.gov.tr/*", "https://api.telegram.org/*"],

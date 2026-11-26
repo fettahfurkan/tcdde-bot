@@ -1,6 +1,6 @@
 import {HOST, siteUrl, sanitizeSearch, routeInfo, searchKey, localSearchDate, settings, evaluate} from "./core.js";
-import {readPage, cycleDateRefresh, armReload, clearResume} from "./probe.js";
-import {TELEGRAM_ALARM,queueSeatAlert,telegramView,connectTelegram,setTelegramEnabled,disconnectTelegram,testTelegram,flushTelegram} from "./telegram-service.js";
+import {readPage, cycleDateRefresh, armReload, clearResume, autoSelectSeat} from "./probe.js";
+import {TELEGRAM_ALARM,queueSeatAlert,sendStatusAlert,telegramView,connectTelegram,setTelegramEnabled,disconnectTelegram,testTelegram,flushTelegram} from "./telegram-service.js";
 
 const REFRESH = "tcdd-refresh", DEADLINE = "tcdd-load-deadline";
 const idle = () => ({enabled:false, phase:"idle", message:"TCDD sefer listesini açıp Başlat'a basın.", trips:[], count:0});
@@ -57,7 +57,13 @@ async function pause(state, message, inform=true) {
   await pageTimer(state,true);
   try { await call(state.tabId, clearResume); } catch {}
   await save(state);
-  if (inform) try { await notification("TCDD takip duraklatıldı", message); } catch {}
+  if (inform) {
+    try { await notification("TCDD takip duraklatıldı", message); } catch {}
+    try {
+      const route = state.search ? routeInfo(state.search).label : "";
+      await sendStatusAlert({title:"⚠️ TCDD Koltuk Takip durduruldu", route, day:state.day, detail:message});
+    } catch {}
+  }
   return state;
 }
 async function schedule(state) {
@@ -149,26 +155,72 @@ export async function inspect(tabId) {
     trips=evaluate(snapshot,state.config,state.search);
   } catch (error) { return pause(state,error.message); }
   await chrome.alarms.clear(DEADLINE);
-  const available=trips.filter(t=>t.normal>0);
+  const available=trips.filter(t=>(Number.isInteger(t.selected)?t.selected:t.normal)>0);
   const fresh=available.filter(t=>!state.lastAvailable.includes(t.key));
   state.lastAvailable=available.map(t=>t.key); state.trips=trips; state.lastCheck=Date.now();
   state.lastSnapshot={status:"ready",documentKey:snapshot.documentKey,search:snapshot.search,trips:snapshot.trips};
-  state.message=available.length ? `${available.length} seferde normal koltuk var.` : trips.length ? "Normal koltuk yok. Tekerlekli sandalye yerleri hariç." : "Seçilen saatlerde henüz kalkmamış direkt sefer yok.";
-  if (available.length && state.config.stopOnFound) {
+  const includeWheelchair=Boolean(state.config.seatTypes?.wheelchair);
+  state.message=available.length ? `${available.length} seferde seçili tipte koltuk var.` : trips.length ? (includeWheelchair ? "Seçili koltuk tiplerinde yer yok." : "Seçili koltuk tiplerinde yer yok. Tekerlekli sandalye yerleri hariç.") : "Seçilen saat aralıklarında henüz kalkmamış direkt sefer yok.";
+  const shouldAutoSelect = Boolean(available.length && state.config.autoSelect);
+  if (available.length && (state.config.stopOnFound || shouldAutoSelect)) {
     state.enabled=false; state.phase="found"; state.nextCheck=null;
-    state.message+=" Yenileme durduruldu.";
+    state.message+=shouldAutoSelect ? " Otomatik koltuk seçiliyor…" : " Yenileme durduruldu.";
     await clearAlarms();
     await pageTimer(state,true);
   } else { state.phase="waiting"; }
   await save(state);
+  const warnings=[];
+  const routeLabel=routeInfo(state.search).label;
+  let selectionPromise = null;
+  if (shouldAutoSelect) {
+    const passengerCount = (state.search?.passengerTypeCounts || []).reduce((sum, p) => sum + (Number(p?.count) || 0), 0) || 1;
+    const targetTrip = fresh[0] || available[0];
+    try { await chrome.tabs.update(tabId, {active:true}); } catch {}
+    selectionPromise = call(tabId, autoSelectSeat, [targetTrip, {gender: state.config.gender, passengerCount, seatTypes: state.config.seatTypes}])
+      .then(res => res?.[0]?.result || {ok:false, reason:"Koltuk otomatik seçilemedi."})
+      .catch(e => ({ok:false, reason:e?.message || "Koltuk otomatik seçilemedi."}));
+  }
   if (fresh.length) {
-    const message=fresh.slice(0,5).map(t=>`${t.time} · ${t.name}: ${t.normal} normal koltuk`).join("\n");
-    const warnings=[];
-    try { await notification("TCDD — Normal koltuk bulundu", message,true); } catch { warnings.push("Masaüstü bildirimi gösterilemedi."); }
+    const message=fresh.slice(0,5).map(t=>`${t.time} · ${t.name}: ${Number.isInteger(t.selected)?t.selected:t.normal} koltuk`).join("\n");
+    try { await notification("TCDD — Koltuk bulundu", message,true); } catch { warnings.push("Masaüstü bildirimi gösterilemedi."); }
     if (state.config.sound) try { await sound(); } catch (e) { warnings.push(e.message); }
-    try {await queueSeatAlert({day:state.day,route:routeInfo(state.search).label,lastCheck:state.lastCheck,trips:fresh});}
+    try {await queueSeatAlert({day:state.day,route:routeLabel,lastCheck:state.lastCheck,trips:fresh,seatTypes:state.config.seatTypes});}
     catch {warnings.push("Telegram bildirimi sıraya alınamadı.");}
-    if (warnings.length) { state.warning=warnings.join(" "); await save(state); }
+  }
+  if (selectionPromise) {
+    const picked = await selectionPromise;
+    if (picked?.ok) {
+      const genderLabel = picked.gender === "FEMALE" ? "Kadın" : "Erkek";
+      const where = [picked.wagon, picked.seat].filter(Boolean).join(" · ");
+      state.message = `${picked.time || ""} ${picked.train || ""} — ${where} otomatik seçildi (${genderLabel}).`.trim();
+      state.warning = undefined;
+      try { await notification("TCDD — Koltuk otomatik seçildi", `${state.message}\n10 dakikalık ödeme süresi başladı.`, true); } catch {}
+      try {
+        await sendStatusAlert({
+          title: "✅ TCDD — Koltuk otomatik seçildi!",
+          route: routeLabel,
+          day: state.day,
+          detail: `Sefer: ${picked.time || ""} · ${picked.train || ""}\nKoltuk: ${where} (${genderLabel})\nTarayıcıda 10 dakikalık ödeme süresi başladı.`
+        });
+      } catch {}
+    } else {
+      state.message = `${available.length} seferde koltuk var. Yenileme durduruldu.`;
+      const reason = picked?.reason || "Koltuk otomatik seçilemedi.";
+      warnings.push(reason);
+      try {
+        await sendStatusAlert({
+          title: "⚠️ TCDD — Koltuk bulundu ama otomatik seçilemedi",
+          route: routeLabel,
+          day: state.day,
+          detail: `Neden: ${reason}\nTarayıcıdan elle seçim yapın.`
+        });
+      } catch {}
+    }
+    if (warnings.length) state.warning = warnings.join(" ");
+    await save(state);
+  } else if (warnings.length) {
+    state.warning = warnings.join(" ");
+    await save(state);
   }
   if (state.enabled) await schedule(state);
 }
@@ -179,21 +231,23 @@ export async function updateConfig(tabId,input) {
   await chrome.storage.local.set({preferences:config});
   const state=await get();
   if(state.tabId!==tabId || !state.search)return {active:false,config};
-  const timeChanged=state.config?.start!==config.start || state.config?.end!==config.end;
+  const filterChanged =
+    JSON.stringify(state.config?.timeRanges || [{start:state.config?.start,end:state.config?.end}]) !== JSON.stringify(config.timeRanges) ||
+    JSON.stringify(state.config?.seatTypes || {}) !== JSON.stringify(config.seatTypes);
   const intervalChanged=state.config?.interval!==config.interval;
   state.config=config;
-  if(timeChanged) {
+  if(filterChanged) {
     // Önceki filtrenin daraltılmış listesinden değil, son tam kontrolden yeniden süz.
     try {state.trips=state.lastSnapshot?evaluate(state.lastSnapshot,config,state.search):[];}
     catch {state.trips=[];}
     if(!state.enabled && ["idle","found"].includes(state.phase)) {
       state.phase="idle";
-      state.message="Yeni saat aralığı kaydedildi. Takip kapalı; Başlat ile devam edebilirsiniz.";
+      state.message="Yeni filtre ayarları kaydedildi. Takip kapalı; Başlat ile devam edebilirsiniz.";
     }
   }
   await save(state);
   if(state.enabled && state.phase==="waiting") {
-    if(timeChanged) {
+    if(filterChanged) {
       await pageTimer(state,true);await chrome.alarms.clear(REFRESH);
       try {await reload(state);} catch(e) {await pause(state,e.message,false);}
     } else if(intervalChanged) {
@@ -293,7 +347,7 @@ chrome.tabs.onUpdated.addListener((tabId,change)=>{
   }).catch(()=>{});
 });
 chrome.tabs.onRemoved.addListener(tabId=>serial(async()=>{
-  const state=await get(); if (state.enabled && state.tabId===tabId) await pause(state,"Takip edilen sekme kapandı.",false);
+  const state=await get(); if (state.enabled && state.tabId===tabId) await pause(state,"Takip edilen sekme kapandı.",true);
 }).catch(()=>{}));
 chrome.notifications.onClicked.addListener(async id=>{
   if(id!=="tcdd-watch") return;
